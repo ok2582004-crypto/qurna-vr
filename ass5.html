@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#faf8f2">
+<meta name="author" content="Omar Khaled">
+<title>Qurna gallery | Assignment 05</title>
+<!-- Week 08, Interactive Mobile VR. The fixed view also works without the library. -->
+<script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+<style>
+:root{--ink:#183631;--line:#c9d0c8;--paper:#fbf9f2;--accent:#954930;--paper2:#fffef9}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden}
+body{height:100vh;height:100dvh;display:flex;flex-direction:column;color:var(--ink);background:var(--paper);font:14px/1.36 system-ui,Arial,sans-serif}
+h1{font:normal clamp(23px,2.35vw,34px)/1.1 Georgia,serif;letter-spacing:-.04em;margin:0}
+small{display:block;color:var(--accent);font-size:10px;letter-spacing:.16em;text-transform:uppercase;font-weight:750}
+header,footer,#edit{display:flex;position:relative;z-index:5;align-items:center;justify-content:space-between;padding:12px clamp(12px,3vw,55px);gap:12px;flex:none}
+header{border-bottom:1px solid var(--line)}
+nav,fieldset{display:flex;align-items:center;gap:6px;margin:0;padding:0;border:none;min-width:0}
+button{font:600 14px/1.3 system-ui,Arial,sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;min-height:39px;padding:8px 14px;border-radius:7px;border:1px solid var(--line);color:var(--ink);background:var(--paper2);cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid #c78030;outline-offset:2px}
+button:hover{border-color:#628b81}
+button:disabled{opacity:.55;cursor:wait}
+button[aria-pressed=true],#enter{color:white;background:var(--ink);border-color:var(--ink)}
+button i{height:11px;width:11px;border-radius:100%;background:var(--c);box-shadow:0 0 0 1px #0002}
+button[aria-pressed=true] i{box-shadow:0 0 0 1.5px #ffffffb8}
+#stage{isolation:isolate;position:relative;flex:1;min-height:0;background:#d9e8f0;overflow:hidden}
+#stage a-scene,#flat{position:absolute;display:block;width:100%;height:100%;inset:0}
+#stage a-scene{overflow:hidden;margin:0}
+#stage a-scene:not(.ready){visibility:hidden}
+#stage a-scene canvas{touch-action:none}
+#flat{object-fit:contain;z-index:2;background:#e3ebe7}
+#tag{position:absolute;top:12px;left:clamp(12px,3vw,55px);pointer-events:none;z-index:3;background:#fffdf5eb;padding:9px 13px;box-shadow:0 1px 9px #14251e11;border-radius:7px;font-size:13px}
+#tag b{display:block;font-size:14px}
+#edit{border-block:1px solid var(--line);justify-content:center;gap:clamp(10px,2.3vw,34px);padding-block:10px;flex-wrap:wrap;background:#f1f1ea}
+#edit span{font-size:13px;font-weight:600;margin-right:2px}
+#edit button{min-height:34px;padding:6px 11px;font-size:13px}
+footer{font-size:13px;padding-block:10px}
+#status{flex:1;min-width:0}
+#status[data-state="warn"]{color:#973b23;font-weight:650}
+#status[data-state="ok"]{font-weight:700}
+#tools{margin-left:auto}
+#enter{padding-inline:21px}
+body.split header,body.split #tag,body.split #edit{display:none}
+body.split #stage{position:fixed;inset:0;z-index:10;background:black}
+body.split footer{position:fixed;bottom:0;left:0;right:0;z-index:20;background:#102b28e6;color:white;border:0;padding:6px 14px}
+body.split #status[data-state="warn"]{color:#ffca9c}
+body.split footer button{padding:6px 10px;font-size:12px;min-height:32px}
+@media(max-width:860px),(max-height:510px){
+ header,footer{padding:7px 10px;gap:6px}h1{font-size:21px}
+ small{font-size:9px;letter-spacing:.12em}button{min-height:36px;font-size:12px;padding:7px 10px}
+ #edit{gap:7px 14px;padding:7px 6px}#edit span{font-size:12px}
+ #edit button{font-size:12px;padding:6px 8px;min-height:32px}
+ #tag{font-size:11px;top:8px;left:8px;padding:5px 9px}#tag b{font-size:12px}
+ #status{font-size:12px}#enter{padding-inline:12px}
+}
+@media(max-width:640px) and (orientation:portrait){
+ header{flex-wrap:wrap;justify-content:center;text-align:center}
+ header h1,header small{display:inline-block;vertical-align:middle}
+ header small{margin-right:8px}
+ header nav{justify-content:center;width:100%}
+ header button{flex:1;max-width:185px}
+ #edit{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;padding:7px 10px}
+ #edit fieldset:nth-child(1){grid-column:1/-1}
+ #edit fieldset:nth-child(2),#edit fieldset:nth-child(3){grid-column:1/-1}
+ #edit span{width:59px}#edit button{flex:1;min-height:33px}
+ #allreset{position:absolute;right:10px;top:7px;height:33px;width:60px}
+ #edit fieldset:first-child{padding-right:66px}
+ footer{flex-wrap:wrap;justify-content:center}#status{flex-basis:100%;text-align:center}
+ #tools{margin-left:0}body.split footer{flex-wrap:wrap}
+}
+@media(max-height:475px) and (orientation:landscape){
+ header small,#tag{display:none}header,footer{padding:4px 9px}h1{font-size:18px}
+ #edit{gap:8px;flex-wrap:nowrap;padding:4px 5px}
+ #edit span{display:none}
+ nav,fieldset{gap:4px}button,#edit button{font-size:11px;min-height:30px;padding:4px 8px}
+ #status{font-size:11px}
+}
+@media(max-width:630px) and (orientation:landscape){
+ #edit{justify-content:flex-start;overflow-x:auto}
+ #edit fieldset{flex:none}
+}
+@media(max-width:360px){header small{display:none}#edit span{width:43px}button,#edit button{font-size:11px;padding-inline:6px}}
+</style>
+</head>
+<body>
+<header>
+ <div><small>Virtual Reality &nbsp; / &nbsp; Assignment 05</small><h1>Qurna gallery</h1></div>
+ <nav id="design" aria-label="Design alternatives">
+  <button id="A" data-option="A" onclick="applyDesign('A')"><i style="--c:#d03f37"></i>Design A</button>
+  <button id="B" data-option="B" onclick="applyDesign('B')"><i style="--c:#317ed0"></i>Design B</button>
+ </nav>
+</header>
+<main id="stage">
+ <a-scene embedded renderer="preserveDrawingBuffer: true; antialias: true" vr-mode-ui="enabled: false" xr-mode-ui="enabled: false" device-orientation-permission-ui="enabled: false" background="color: #D9E8F0">
+    <a-box position="0 -0.05 -2" width="5" height="0.1" depth="4" color="#D8C2A8"></a-box>
+    <a-box id="backWall" position="0 1.5 -4" width="5" height="3" depth="0.1" color="#E8DCC8"></a-box>
+    <a-box position="-2.5 1.5 -2" width="0.1" height="3" depth="4" color="#C5D0C9"></a-box>
+    <a-box position="2.5 1.5 -2" width="0.1" height="3" depth="4" color="#C5D0C9"></a-box>
+    <a-entity id="chair" position="-1.5 0 -2">
+      <a-box class="chairColor" position="0 0.5 0" width="1" height="0.1" depth="1" color="#C62828"></a-box>
+      <a-box class="chairColor" position="0 1 -0.45" width="1" height="1" depth="0.1" color="#C62828"></a-box>
+      <a-box class="chairLeg" position="-0.4 0.25 -0.4" width="0.1" height="0.5" depth="0.1" color="#724732"></a-box>
+      <a-box class="chairLeg" position="0.4 0.25 -0.4" width="0.1" height="0.5" depth="0.1" color="#724732"></a-box>
+      <a-box class="chairLeg" position="-0.4 0.25 0.4" width="0.1" height="0.5" depth="0.1" color="#724732"></a-box>
+      <a-box class="chairLeg" position="0.4 0.25 0.4" width="0.1" height="0.5" depth="0.1" color="#724732"></a-box>
+    </a-entity>
+    <!-- Display panels, timber slats and a woven rug for Assignment 4 -->
+    <a-entity id="installation">
+    <a-box position="0 0.045 -3.924" width="4.9" height="0.09" depth="0.04" color="#86674e"></a-box>
+    <a-box position="1.61 1.545 -3.915" width="0.072" height="2.91" depth="0.07" color="#b88a61"></a-box>
+    <a-box position="1.745 1.545 -3.915" width="0.072" height="2.91" depth="0.07" color="#b88a61"></a-box>
+    <a-box position="1.88 1.545 -3.915" width="0.072" height="2.91" depth="0.07" color="#b88a61"></a-box>
+    <a-box position="2.015 1.545 -3.915" width="0.072" height="2.91" depth="0.07" color="#b88a61"></a-box>
+    <a-box position="2.15 1.545 -3.915" width="0.072" height="2.91" depth="0.07" color="#b88a61"></a-box>
+    <a-box position="2.285 1.545 -3.915" width="0.072" height="2.91" depth="0.07" color="#b88a61"></a-box>
+    <a-box position="0 0.003 -2" width="4.34" height="0.006" depth="1.96" color="#D9C8AA"></a-box>
+    <a-box position="0 0.005 -2" width="4.22" height="0.006" depth="1.84" color="#F6E9D0"></a-box>
+    <a-box position="0 0.007 -2" width="4.16" height="0.006" depth="1.78" color="#D1B990"></a-box>
+    <a-box position="-0.93 1.77 -3.905" width="0.81" height="1.27" depth="0.09" color="#684a38"></a-box>
+    <a-box position="-0.93 1.77 -3.85" width="0.75" height="1.21" depth="0.02" color="#FFF3DB"></a-box>
+    <a-box position="-0.93 1.77 -3.838" width="0.632" height="1.08" depth="0.004" color="#F3D8AD"></a-box>
+    <a-circle position="-0.93 2.04 -3.83" radius="0.155" color="#B55E45"></a-circle>
+    <a-box position="-1.167 1.34 -3.825" width="0.158" height="0.22" depth="0.01" color="#B55E45"></a-box>
+    <a-box position="-1.009 1.405 -3.825" width="0.158" height="0.35" depth="0.01" color="#2E615A"></a-box>
+    <a-box position="-0.851 1.45 -3.825" width="0.158" height="0.44" depth="0.01" color="#CC924A"></a-box>
+    <a-box position="-0.693 1.375 -3.825" width="0.158" height="0.29" depth="0.01" color="#B55E45"></a-box>
+    <a-box position="0.0 1.77 -3.905" width="0.81" height="1.27" depth="0.09" color="#684a38"></a-box>
+    <a-box position="0.0 1.77 -3.85" width="0.75" height="1.21" depth="0.02" color="#FFF3DB"></a-box>
+    <a-box position="0.0 1.77 -3.838" width="0.632" height="1.08" depth="0.004" color="#D4E2D4"></a-box>
+    <a-circle position="0.0 2.04 -3.83" radius="0.155" color="#2E615A"></a-circle>
+    <a-box position="-0.237 1.405 -3.825" width="0.158" height="0.35" depth="0.01" color="#2E615A"></a-box>
+    <a-box position="-0.079 1.45 -3.825" width="0.158" height="0.44" depth="0.01" color="#CC924A"></a-box>
+    <a-box position="0.079 1.375 -3.825" width="0.158" height="0.29" depth="0.01" color="#B55E45"></a-box>
+    <a-box position="0.237 1.34 -3.825" width="0.158" height="0.22" depth="0.01" color="#2E615A"></a-box>
+    <a-box position="0.93 1.77 -3.905" width="0.81" height="1.27" depth="0.09" color="#684a38"></a-box>
+    <a-box position="0.93 1.77 -3.85" width="0.75" height="1.21" depth="0.02" color="#FFF3DB"></a-box>
+    <a-box position="0.93 1.77 -3.838" width="0.632" height="1.08" depth="0.004" color="#F3D8AD"></a-box>
+    <a-circle position="0.93 2.04 -3.83" radius="0.155" color="#CC924A"></a-circle>
+    <a-box position="0.693 1.45 -3.825" width="0.158" height="0.44" depth="0.01" color="#CC924A"></a-box>
+    <a-box position="0.851 1.375 -3.825" width="0.158" height="0.29" depth="0.01" color="#B55E45"></a-box>
+    <a-box position="1.009 1.34 -3.825" width="0.158" height="0.22" depth="0.01" color="#2E615A"></a-box>
+    <a-box position="1.167 1.405 -3.825" width="0.158" height="0.35" depth="0.01" color="#CC924A"></a-box>
+    </a-entity>
+    <a-camera id="view" position="0 1.6 1.4" fov="64" look-controls="magicWindowTrackingEnabled: false" wasd-controls="acceleration: 18"></a-camera>
+  </a-scene>
+ <canvas id="flat" width="1920" height="1080" aria-label="Fixed perspective of the Qurna gallery"></canvas>
+ <div id="tag" aria-live="polite"><b id="label"></b><span id="info"></span></div>
+</main>
+<div id="edit" role="group" aria-label="Room controls">
+ <fieldset aria-label="Chair position"><span>Position</span>
+  <button id="left" onclick="moveChair(-1.5)">Left</button><button id="centre" onclick="moveChair(0)">Centre</button><button id="right" onclick="moveChair(1.5)">Right</button>
+ </fieldset>
+ <fieldset aria-label="Chair colour"><span>Chair</span>
+  <button id="red" onclick="color('#C62828')"><i style="--c:#d03f37"></i>Red</button><button id="blue" onclick="color('#1565C0')"><i style="--c:#317ed0"></i>Blue</button>
+ </fieldset>
+ <fieldset aria-label="Back wall colour"><span>Wall</span>
+  <button id="beige" onclick="wall('#E8DCC8')"><i style="--c:#E8DCC8"></i>Beige</button><button id="green" onclick="wall('#A8BBA2')"><i style="--c:#A8BBA2"></i>Green</button>
+ </fieldset>
+ <button id="allreset" onclick="resetRoom()">Reset</button>
+</div>
+<footer>
+ <span id="status" role="status" aria-live="polite"></span>
+ <nav id="tools" aria-label="View and export">
+  <button id="switch">Explore 3D</button>
+  <button id="photo" title="Save a 1920 × 1080 image from the standard comparison viewpoint">Save PNG</button>
+ </nav>
+ <nav id="live" aria-label="Mobile virtual reality">
+  <button id="enter">Enter VR</button><button id="reset" hidden>Recenter</button><button id="exit" hidden>Exit VR</button>
+ </nav>
+</footer>
+<script>
+'use strict';
+function drawRoom(canvas, state) {
+  const g=canvas.getContext("2d"), W=canvas.width,H=canvas.height;
+  const {x,seat,wall,leg,details}=state;
+  const blend=(a,b,t)=>'#'+[1,3,5].map(k=>Math.round(parseInt(a.slice(k,k+2),16)*(1-t)+parseInt(b.slice(k,k+2),16)*t).toString(16).padStart(2,'0')).join('');
+  const shade=(c,s)=>blend(c,s>0?'#fffdf4':'#271a14',Math.abs(s));
+  function eye(offset,width,ex) {
+    g.save();g.translate(offset,0);g.beginPath();g.rect(0,0,width,H);g.clip();
+    const F=Math.min(width*.53,H*.94),cy=H*.44;
+    // Off-axis projections. The two eye centres are 64 mm apart.
+    function P(x,y,z) {return [width/2+F*((x-ex)/(1.4-z)+ex/5.35),cy-F*(y-1.6)/(1.4-z)]}
+    function path(a){g.beginPath();a.forEach((p,i)=>g[i?'lineTo':'moveTo'](...p));g.closePath()}
+    function fill(a,c){path(a);g.fillStyle=c;g.fill()}
+    function poly(a,c){fill(a.map(p=>P(...p)),c)}
+    function grad(p,q,c,d){const t=g.createLinearGradient(...p,...q);t.addColorStop(0,c);t.addColorStop(1,d);return t}
+    function line(a,b,c,t=1){g.beginPath();g.moveTo(...P(...a));g.lineTo(...P(...b));g.strokeStyle=c;g.lineWidth=t*F/900;g.stroke()}
+    function panel(a,b,u,v,z,c){poly([[a,u,z],[b,u,z],[b,v,z],[a,v,z]],c)}
+    function mat(a,b,p,q,y,c){poly([[a,y,p],[b,y,p],[b,y,q],[a,y,q]],c)}
+    function smudge(a,b,r,s,c){
+      let [u,v]=P(a,.009,b);
+      g.save();g.translate(u,v);g.scale(r*F/(1.4-b),s*F/(1.4-b));
+      const t=g.createRadialGradient(0,0,.04,0,0,1);
+      t.addColorStop(0,c);t.addColorStop(1,'rgba(40,24,12,0)');
+      g.fillStyle=t;g.fillRect(-1,-1,2,2);g.restore()
+    }
+    g.fillStyle='#D9E8F0';g.fillRect(0,0,width,H);
+    const z=-3.95,a=-2.45,b=2.45;
+    panel(a,b,0,3,z,grad(P(0,3,z),P(0,0,z),shade(wall,.15),shade(wall,-.06)));
+    for(const i of [a,b]) {
+      const c='#C5D0C9';
+      poly([[i,0,0],[i,3,0],[i,3,z],[i,0,z]],grad(P(i,0,z),P(i,0,0),shade(c,i>0?-.03:-.18),shade(c,i>0?.28:.02)));
+      const shift=(i<0?.42:-.42);
+      panel(i,i+shift,0,3,z,grad(P(i,1,z),P(i+shift,1,z),'rgba(54,34,22,.12)','rgba(54,34,22,0)'));
+    }
+    mat(a,b,z,0,0,grad(P(0,0,z),P(0,0,0),'#C4AD91','#F4E1C6'));
+    for(let i of [a,b])poly([[i,0,0],[i,.26,0],[i,.26,z],[i,0,z]],'rgba(70,51,37,.035)');
+    panel(a,b,0,.38,z,grad(P(0,0,z),P(0,.38,z),'rgba(52,33,16,.11)','rgba(52,33,16,0)'));
+    if(details) {
+      // The dimensions correspond to the exhibition panels in the A-Frame scene.
+      panel(a,b,0,.09,-3.92,'#86674e');
+      for (let i=0;i<6;i++) {
+        let t=1.61+.135*i;
+        panel(t-.036,t+.05,0,3,-3.9,'#806247');panel(t-.036,t+.036,.09,3,-3.88,'#b88a61');
+      }
+      mat(-2.17,2.17,-2.98,-1.02,.006,'#D9C8AA');
+      mat(-2.11,2.11,-2.92,-1.08,.008,'#F6E9D0');
+      mat(-2.08,2.08,-2.89,-1.11,.010,'#D1B990');
+      for (let i=0;i<3;i++) {
+        let k=-.93+.93*i;
+        panel(k-.395,k+.435,1.105,2.37,-3.87,'#0000001a');
+        panel(k-.405,k+.405,1.135,2.405,-3.86,'#684a38');
+        panel(k-.375,k+.375,1.165,2.375,-3.84,'#fff3db');
+        const colors=['#B55E45','#2E615A','#CC924A'];
+        panel(k-.316,k+.316,1.23,2.31,-3.836,['#F3D8AD','#D4E2D4','#F3D8AD'][i]);
+        let p=P(k,2.04,-3.83);
+        g.beginPath();g.arc(p[0],p[1],.155*F/5.23,0,Math.PI*2);g.fillStyle=colors[i];g.fill();
+        for(let j=0;j<4;j++){
+          let h=[.22,.35,.44,.29][(i+j)%4];
+          panel(k-.316+.158*j,k-.158+.158*j,1.23,1.23+h,-3.82,colors[(i+j)%3]);
+        }
+      }
+    }
+    smudge(x+.09,-2.03,1.08,.27,'rgba(56,28,10,.36)');
+    for(const dx of [-.4,.4])for(const dz of [-.4,.4])smudge(x+dx,-2+dz,.135,.043,'rgba(30,16,8,.53)');
+    function box(cx,cy,cz,w,h,d,c) {
+      const x0=cx-w/2,x1=cx+w/2,y0=cy-h/2,y1=cy+h/2,z0=cz-d/2,z1=cz+d/2;
+      const side=ex<x0?x0:ex>x1?x1:null;
+      if(side!=null)poly([[side,y0,z0],[side,y0,z1],[side,y1,z1],[side,y1,z0]],shade(c,side===x1?-.28:-.13));
+      panel(x0,x1,y0,y1,z1,grad(P(cx,y1,z1),P(cx,y0,z1),shade(c,.03),shade(c,-.13)));
+      poly([[x0,y1,z0],[x0,y1,z1],[x1,y1,z1],[x1,y1,z0]],grad(P(cx,y1,z0),P(cx,y1,z1),shade(c,-.09),shade(c,.26)));
+      line([x0,y1,z1],[x1,y1,z1],'#ffffff50',1.45)
+    }
+    for(let dz of [-.4,.4]) for(let dx of [-.4,.4])box(x+dx,.25,-2+dz,.1,.5,.1,leg);
+    box(x,1,-2.45,1,1,.1,seat);
+    box(x,.5,-2,1,.1,1,seat);
+    g.restore()
+  }
+  eye(0,W,0);
+}
+// Each option specifies the horizontal offset in metres, seat colour and wall colour.
+// Both use the same A-Frame geometry as the room in Assignment 04.
+const A = {x:-1.5, seat:'#C62828', wall:'#E8DCC8'};
+const B = {x: 1.5, seat:'#1565C0', wall:'#A8BBA2'};
+const model = {...A, leg:'#724732', details:true};
+const byId = id => document.getElementById(id);
+const scene = document.querySelector('a-scene'), view = byId('view'), flat = byId('flat');
+const enter = byId('enter'), exit = byId('exit'), reset = byId('reset');
+let ready = false, fixed = true, active = false, asking = false;
+let restoreView, originalRender, saved, reference, raw, timer, startAngle;
+function statusMessage(text,state=''){
+  byId('status').textContent=text;
+  byId('status').dataset.state=state;
+}
+function selection() {
+  const same=d => model.x===d.x && model.seat===d.seat && model.wall===d.wall;
+  return same(A)?'A':same(B)?'B':'';
+}
+function applyDesign(which) {
+  Object.assign(model,which==='B'?B:A);
+  home();update();
+}
+function moveChair(x){model.x=x;update()}
+function color(c){model.seat=c;update()}
+function wall(c){model.wall=c;update()}
+function resetRoom(){Object.assign(model,A,{x:0});home();update()}
+function update(){
+  const d=selection(), red=model.seat===A.seat, beige=model.wall===A.wall;
+  byId('chair').setAttribute('position',model.x+' 0 -2');
+  document.querySelectorAll('.chairColor').forEach(el=>el.setAttribute('color',model.seat));
+  byId('backWall').setAttribute('color',model.wall);
+  byId('label').textContent=d?'Design '+d+(d==='A'?' · Sand':' · Sage'):'Custom layout';
+  byId('info').textContent=(red?'Red':'Blue')+' chair · '+(model.x===0?'Centre':'1.5 m '+(model.x<0?'left':'right'))+' · '+(beige?'Beige':'Green')+' wall';
+  const pressed={A:d==='A',B:d==='B',left:model.x<0,centre:model.x===0,right:model.x>0,red,blue:!red,beige,green:!beige};
+  for(const key in pressed)byId(key).setAttribute('aria-pressed',String(pressed[key]));
+  if(fixed)drawRoom(flat,model);
+}
+function home(){
+  if(!ready || active)return;
+  view.object3D.position.set(0,1.6,1.4);
+  view.object3D.rotation.set(0,0,0);
+  const look=view.components['look-controls'];
+  if(look?.pitchObject)look.pitchObject.rotation.x=0;
+  if(look?.yawObject)look.yawObject.rotation.y=0;
+}
+function fitCamera(){
+  if(!ready||fixed||!scene.camera)return;
+  const aspect=scene.clientWidth/Math.max(1,scene.clientHeight);
+  if(!Number.isFinite(aspect)||aspect<=0)return;
+  scene.camera.aspect=aspect;
+  scene.camera.fov=Math.min(145,Math.max(64,2*Math.atan(.74*(active?2:1)/aspect)*180/Math.PI));
+  scene.camera.updateProjectionMatrix();
+}
+function resizeRoom(){
+  if(ready&&!fixed){
+    if(typeof scene.resize==='function')scene.resize();
+    fitCamera();
+  }
+}
+function setView(useFixed,restore=false){
+  fixed=useFixed||!ready;
+  flat.hidden=!fixed;
+  byId('switch').textContent=fixed?'Explore 3D':'Fixed view';
+  if(fixed){
+    if(ready){scene.pause();scene.style.pointerEvents='none'}
+    statusMessage(ready?'Fixed comparison view. Choose a design or select Explore 3D.':'Fixed view · Online 3D needs A-Frame and WebGL.');
+  }else{
+    scene.style.pointerEvents='';scene.play();
+    if(!restore)home();
+    statusMessage('Drag to look around. Use W A S D to move.');
+    requestAnimationFrame(resizeRoom);
+  }
+  update();
+}
+function begin3d(){
+  if(ready||!scene.camera||!scene.renderer||!window.AFRAME)return;
+  ready=true;scene.classList.add('ready');setView(false);fitCamera();
+}
+byId('switch').onclick=()=>{
+  if(!ready){statusMessage('3D is not ready. Check the internet connection and WebGL, then reload.','warn');return}
+  setView(!fixed);
+};
+// A repeatable camera, resolution and projection make the comparison fair.
+byId('photo').onclick=()=>{
+  drawRoom(flat,model);
+  const d=selection()||'Custom', a=document.createElement('a');
+  a.href=flat.toDataURL('image/png');a.download='Design_'+d+'.png';
+  document.body.appendChild(a);a.click();a.remove();
+  statusMessage('Design_'+d+'.png · Fixed comparison view, 1920 × 1080.');
+};
+window.addEventListener('resize',()=>requestAnimationFrame(resizeRoom));
+scene.addEventListener('renderstart',begin3d);
+scene.addEventListener('loaded',()=>requestAnimationFrame(begin3d));
+if('ResizeObserver' in window)new ResizeObserver(()=>requestAnimationFrame(fitCamera)).observe(byId('stage'));
+setView(true);
+if(scene.renderStarted)begin3d();
+
+// Week 08 phone viewer. Each eye has a separate camera. The phone tracks rotation only.
+function screenAngle(){return window.screen.orientation?.angle ?? window.orientation ?? 0}
+function orientation(e) {
+  if(!active||![e.alpha,e.beta,e.gamma].every(Number.isFinite))return;
+  const T=window.AFRAME.THREE, rad=T.MathUtils.degToRad, angle=screenAngle();
+  const rot=new T.Euler(rad(e.beta),rad(e.alpha),-rad(e.gamma),'YXZ');
+  raw=new T.Quaternion().setFromEuler(rot)
+    .multiply(new T.Quaternion(-Math.SQRT1_2,0,0,Math.SQRT1_2))
+    .multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),-rad(angle)));
+  if(!reference||startAngle!==angle){
+    reference=raw.clone();startAngle=angle;
+    clearTimeout(timer);
+    statusMessage('Tracking active · 3DoF · '+(selection()?'Design '+selection():'Custom layout'),'ok');
+    reset.disabled=false;
+  }
+  view.object3D.quaternion.copy(saved).multiply(reference.clone().invert().multiply(raw));
+}
+function startStereo(){
+  const T=window.AFRAME.THREE, r=scene.renderer, stereo=new T.StereoCamera(), size=new T.Vector2();
+  stereo.eyeSep=.064;stereo.aspect=.5;
+  restoreView=fixed;
+  if(fixed)setView(false);
+  saved=view.object3D.quaternion.clone();reference=null;raw=null;
+  originalRender=r.render;
+  active=true;
+  view.setAttribute('look-controls','enabled',false);
+  view.setAttribute('wasd-controls','enabled',false);
+  r.render=function(world,camera){
+    if(!active || camera!==scene.camera)return originalRender.call(r,world,camera);
+    camera.updateMatrixWorld(true);stereo.update(camera);r.getSize(size);
+    const w=Math.floor(size.x/2),h=size.y;
+    r.setScissorTest(true);
+    try{
+      r.setViewport(0,0,w,h);r.setScissor(0,0,w,h);
+      originalRender.call(r,world,stereo.cameraL);
+      r.setViewport(w,0,size.x-w,h);r.setScissor(w,0,size.x-w,h);
+      originalRender.call(r,world,stereo.cameraR);
+    }finally{
+      r.setScissorTest(false);r.setViewport(0,0,size.x,h);
+    }
+  };
+  document.body.classList.add('split');
+  enter.hidden=true;byId('tools').hidden=true;
+  exit.hidden=false;reset.hidden=false;reset.disabled=true;
+  statusMessage('Waiting for motion data · Hold the phone horizontally and turn it slightly.');
+  window.addEventListener('deviceorientation',orientation);
+  timer=setTimeout(()=>{
+    if(active&&!reference)statusMessage('No orientation data after 8 seconds. Check motion access or try another browser.','warn');
+  },8000);
+  resizeRoom();requestAnimationFrame(resizeRoom);
+}
+function stopStereo(){
+  if(!active)return;
+  active=false;clearTimeout(timer);
+  window.removeEventListener('deviceorientation',orientation);
+  scene.renderer.render=originalRender;
+  view.setAttribute('look-controls','enabled',true);
+  view.setAttribute('wasd-controls','enabled',true);
+  view.object3D.quaternion.copy(saved);
+  document.body.classList.remove('split');
+  enter.hidden=false;byId('tools').hidden=false;exit.hidden=true;reset.hidden=true;
+  setView(restoreView,true);reference=raw=null;
+  requestAnimationFrame(resizeRoom);
+}
+enter.onclick=async()=>{
+  if(active||asking)return;
+  if(!window.isSecureContext||location.protocol==='file:'){
+    statusMessage('For mobile VR, open the published HTTPS link on your phone.','warn');return;
+  }
+  const sensor=window.DeviceOrientationEvent;
+  if(!sensor){
+    statusMessage('Orientation unavailable · This browser does not expose DeviceOrientationEvent.','warn');return;
+  }
+  if(!ready||!window.AFRAME?.THREE?.StereoCamera){
+    statusMessage('3D is not ready. Check the network and WebGL before testing VR.','warn');return;
+  }
+  asking=true;enter.disabled=true;
+  try{
+    if(typeof sensor.requestPermission==='function' && await sensor.requestPermission()!=='granted'){
+      statusMessage('Motion permission denied. Allow motion access and try again.','warn');return;
+    }
+    startStereo();
+  }catch(err){
+    if(active)stopStereo();
+    statusMessage('VR could not start. '+err.message,'warn');
+  }finally{asking=false;enter.disabled=false}
+};
+reset.onclick=()=>{
+  if(!active||!raw)return;
+  reference=raw.clone();view.object3D.quaternion.copy(saved);
+  statusMessage('Tracking active · 3DoF · Recentered','ok');
+};
+exit.onclick=stopStereo;
+window.addEventListener('pagehide',stopStereo);
+window.addEventListener('keydown',e=>{if(e.key==='Escape'&&active)stopStereo()});
+
+</script>
+</body>
+</html>
